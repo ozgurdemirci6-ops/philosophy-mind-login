@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Philosophy of Mind – Giriş</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#0b0b12;--card:#11121a;--muted:#9aa0a6;--ok:#16a34a;--err:#ef4444}
+    *{box-sizing:border-box} body{margin:0;background:radial-gradient(1200px 600px at 10% 10%,#141628,transparent),var(--bg);color:#e8eaed;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    .wrap{min-height:100svh;display:grid;place-items:center;padding:24px}
+    .card{width:100%;max-width:420px;background:linear-gradient(180deg,#131522 0%, #0f1120 100%);border:1px solid #202338;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .inner{padding:28px}
+    h1{font-size:20px;margin:0 0 8px}
+    p{margin:0 0 20px;color:var(--muted);line-height:1.6}
+    .row{display:flex;gap:12px}
+    label{font-size:12px;color:#cfd3dc;display:block;margin:0 0 6px}
+    input{width:100%;padding:14px 14px;border-radius:12px;border:1px solid #1f2334;background:#0e1120;color:#e8eaed;outline:none}
+    input:focus{border-color:#2f80ed;box-shadow:0 0 0 4px rgba(47,128,237,.15)}
+    button{padding:14px 16px;border:0;border-radius:12px;background:#2f80ed;color:white;font-weight:600;cursor:pointer}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .msg{margin-top:12px;font-size:13px;min-height:20px}
+    .ok{color:var(--ok)} .err{color:var(--err)}
+    .foot{margin-top:16px;font-size:12px;color:#7f8694}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="inner">
+        <h1>Philosophy of Mind – Giriş</h1>
+        <p>Derse erişmek için size verilen şifreyi giriniz.</p>
+
+        <form id="form">
+          <label for="pass">Şifre</label>
+          <div class="row">
+            <input id="pass" name="pass" type="password" inputmode="text" placeholder="Şifre" autocomplete="current-password" required />
+            <button id="go" type="submit">Giriş</button>
+          </div>
+          <div id="msg" class="msg" aria-live="polite"></div>
+        </form>
+
+        <div class="foot">Yanlış şifre üç kez girilirse kısa bir bekleme uygulanır.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================== AYARLAR ==================
+    // Asistan URL’inizi buraya koyun:
+    const ASSISTANT_URL = "https://chat.openai.com/g/g-6885bad5a49c8191920b9f118da44ff3-philosophy-of-mind-assistant";
+    // Şifrenin SHA-256 özeti (ör: "Rocky" için hesaplanmış):
+    const PASS_SHA256_HEX = "e7f5d4066c9f8195959866aa6915027679384f97ed822a03b8b1b3ce4ecfae5b";
+    // =============================================
+
+    const form = document.getElementById('form');
+    const pass = document.getElementById('pass');
+    const msg  = document.getElementById('msg');
+    const btn  = document.getElementById('go');
+
+    let attempts = 0;
+    let lockedUntil = 0;
+
+    async function sha256Hex(text){
+      const enc = new TextEncoder().encode(text);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+
+      const now = Date.now();
+      if(now < lockedUntil){
+        const wait = Math.ceil((lockedUntil - now)/1000);
+        msg.textContent = `Çok fazla deneme. ${wait} sn sonra tekrar deneyin.`;
+        msg.className = "msg err";
+        return;
+      }
+
+      btn.disabled = true; msg.textContent = "Doğrulanıyor…"; msg.className = "msg";
+
+      const hash = await sha256Hex(pass.value.trim());
+      if(hash === PASS_SHA256_HEX){
+        msg.textContent = "Giriş başarılı, yönlendiriliyorsunuz…";
+        msg.className = "msg ok";
+        // İsterseniz localStorage ile 'geçti' bilgisi tutabilirsiniz:
+        localStorage.setItem("pom_gate","ok");
+        setTimeout(()=> { window.location.href = ASSISTANT_URL; }, 500);
+      }else{
+        attempts++;
+        msg.textContent = "Şifre hatalı. Tekrar deneyin.";
+        msg.className = "msg err";
+        if(attempts >= 3){
+          // 20 sn kilitle
+          lockedUntil = Date.now() + 20000;
+          attempts = 0;
+        }
+      }
+      btn.disabled = false;
+      pass.value = "";
+      pass.focus();
+    });
+  </script>
+</body>
+</html>
